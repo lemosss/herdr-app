@@ -150,7 +150,11 @@ const LAYOUTS: &[(&str, &str)] = &[
     ("main", include_str!("../defaults/layouts/main.json")),
     ("terminals", include_str!("../defaults/layouts/terminals.json")),
     ("win98", include_str!("../defaults/layouts/win98.json")),
+    ("compact", include_str!("../defaults/layouts/compact.json")),
 ];
+
+/// The layout a fresh start shows, and the fallback when the saved one can't load.
+const START_LAYOUT: &str = "compact";
 
 /// Pictures shipped layouts name as their `preview`, written beside them.
 const LAYOUT_PREVIEWS: &[(&str, &str)] = &[("win98.svg", include_str!("../defaults/layouts/win98.svg"))];
@@ -652,7 +656,7 @@ impl AppWindow {
         // A layout whose mods are gone (Zen, T4, ADE after the update took
         // theirs) starts on Herdr's instead of a wall of "did not load".
         let gone = name.as_deref().map(missing_mods).unwrap_or_default();
-        w.load_layout(if gone.is_empty() { name.as_deref().unwrap_or("main") } else { "main" });
+        w.load_layout(if gone.is_empty() { name.as_deref().unwrap_or(START_LAYOUT) } else { START_LAYOUT });
         #[cfg(target_os = "macos")]
         crate::macos::refresh_menus(cx);
         w.apply_look(window, cx);
