@@ -158,7 +158,11 @@ const LAYOUTS: &[(&str, &str)] = &[
     ("main", include_str!("../defaults/layouts/main.json")),
     ("terminals", include_str!("../defaults/layouts/terminals.json")),
     ("win98", include_str!("../defaults/layouts/win98.json")),
+    ("compact", include_str!("../defaults/layouts/compact.json")),
 ];
+
+/// The layout a fresh start shows, and the fallback when the saved one can't load.
+const START_LAYOUT: &str = "compact";
 
 /// Pictures shipped layouts name as their `preview`, written beside them.
 const LAYOUT_PREVIEWS: &[(&str, &str)] = &[("win98.svg", include_str!("../defaults/layouts/win98.svg"))];
@@ -1227,7 +1231,7 @@ impl AppWindow {
         let name = mods::shared("layout").and_then(|v| v.as_str().map(str::to_owned)).filter(|n| layout_path(n).exists());
         // A layout whose mods are gone starts on Herdr's instead of a wall of errors.
         let gone = name.as_deref().map(missing_mods).unwrap_or_default();
-        self.load_layout(if gone.is_empty() { name.as_deref().unwrap_or("main") } else { "main" });
+        self.load_layout(if gone.is_empty() { name.as_deref().unwrap_or(START_LAYOUT) } else { START_LAYOUT });
         // Prepare the look without mounting mods. The first sync uses these
         // options and the saved clicks on the selected layout.
         self.read_config(cx);
