@@ -733,6 +733,57 @@ impl Node {
         true
     }
 
+    /// Evens out every row and column at and below this node, so the panes of a tab
+    /// come out the same size along each axis. A child's share is how many panes it
+    /// lays side by side along its parent's axis, so nested splits even out too.
+    /// The total share of each container is kept, fixed-size (px), hidden and
+    /// non-resizable parts keep theirs. False when nothing changed.
+    pub fn equalize_all(&mut self) -> bool {
+        let mut changed = false;
+        if let Some(children) = self.children_mut() {
+            for child in children.iter_mut() {
+                changed |= child.equalize_all();
+            }
+        }
+        let Some(axis) = self.axis() else { return changed };
+        if !self.resizable() {
+            return changed;
+        }
+        let Some(children) = self.children_mut() else { return changed };
+        let weighted: Vec<&mut Node> = children
+            .iter_mut()
+            .filter(|n| !n.hidden && !matches!(n.size, Some(Size::Px { .. })))
+            .collect();
+        if weighted.len() < 2 {
+            return changed;
+        }
+        let weight = |n: &Node| match n.size {
+            Some(Size::Weight { weight }) => weight,
+            _ => 1.0,
+        };
+        let total = weighted.iter().map(|n| weight(n)).sum::<f32>();
+        let spans: Vec<f32> = weighted.iter().map(|n| n.span(axis) as f32).collect();
+        let all = spans.iter().sum::<f32>();
+        for (n, span) in weighted.into_iter().zip(spans) {
+            let share = total * span / all;
+            if (weight(n) - share).abs() > 1e-6 || n.size.is_none() {
+                n.size = Some(Size::Weight { weight: share });
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// How many panes this node lays side by side along `axis`.
+    fn span(&self, axis: Axis) -> usize {
+        let shown = self.children().iter().filter(|c| !c.hidden);
+        match self.axis() {
+            None => 1,
+            Some(a) if a == axis => shown.map(|c| c.span(axis)).sum::<usize>().max(1),
+            Some(_) => shown.map(|c| c.span(axis)).max().unwrap_or(1),
+        }
+    }
+
     pub fn axis(&self) -> Option<Axis> {
         match self.kind {
             Kind::Row { .. } => Some(Axis::Row),
@@ -1167,6 +1218,62 @@ mod tests {
         assert!(!term("x").equalize());
         let mut lone = Node::container("r", Axis::Column, vec![term("a")]);
         assert!(!lone.equalize());
+    }
+
+    #[test]
+    fn equalize_all_gives_every_pane_of_a_tab_the_same_size() {
+        let weights = |n: &Node| n.children().iter().map(|c| match c.size {
+            Some(Size::Weight { weight }) => weight,
+            _ => 1.0,
+        }).collect::<Vec<_>>();
+
+        // a | b | c, built by splitting: a keeps 1, b and c get 0.5 each.
+        let mut row = term("a");
+        row.split("a", Axis::Row, term("b"), "s1".into());
+        row.split("b", Axis::Row, term("c"), "s2".into());
+        assert!(row.equalize_all());
+        let w = weights(&row);
+        assert!(w.iter().all(|x| (x - w[0]).abs() < 1e-6), "{w:?}");
+        assert!(!row.equalize_all(), "already even: nothing changes");
+
+        // a | (b over c) | d: the column is one pane wide, so all three widths match,
+        // and b and c split the column's height evenly.
+        let mut col = Node::container("col", Axis::Column, vec![term("b"), term("c")]);
+        col.size = Some(Size::Weight { weight: 3.0 });
+        if let Some(children) = col.children_mut() {
+            children[0].size = Some(Size::Weight { weight: 4.0 });
+        }
+        let mut nested = Node::container("r", Axis::Row, vec![term("a"), col, term("d")]);
+        assert!(nested.equalize_all());
+        let w = weights(&nested);
+        assert!(w.iter().all(|x| (x - w[0]).abs() < 1e-6), "{w:?}");
+        let inner = weights(&nested.children()[1]);
+        assert!((inner[0] - inner[1]).abs() < 1e-6, "{inner:?}");
+
+        // a | (b | c) in a nested row of the same axis: b and c are panes along the
+        // row too, so the inner row gets twice a's share.
+        let inner_row = Node::container("ir", Axis::Row, vec![term("b"), term("c")]);
+        let mut same = Node::container("r", Axis::Row, vec![term("a"), inner_row]);
+        assert!(same.equalize_all());
+        let w = weights(&same);
+        assert!((w[1] - 2.0 * w[0]).abs() < 1e-6, "{w:?}");
+
+        // Fixed-size parts keep their size.
+        let mut fixed = term("f");
+        fixed.size = Some(Size::Px { px: 240.0 });
+        let mut b = term("b");
+        b.size = Some(Size::Weight { weight: 3.0 });
+        let mut n = Node::container("r", Axis::Row, vec![fixed, term("a"), b]);
+        assert!(n.equalize_all());
+        let sizes: Vec<_> = n.children().iter().map(|c| c.size).collect();
+        assert_eq!(sizes, vec![
+            Some(Size::Px { px: 240.0 }),
+            Some(Size::Weight { weight: 2.0 }),
+            Some(Size::Weight { weight: 2.0 }),
+        ]);
+
+        // A lone pane has nothing to share.
+        assert!(!term("x").equalize_all());
     }
 
     #[test]

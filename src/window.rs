@@ -3537,8 +3537,8 @@ impl AppWindow {
             if !args.is_object() { args = json!({}); }
             args["machine"] = json!(machine);
         }
-        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "pane.split" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.keep" | "terminal.park") {
-            let node = ["id", "space", "pane"].into_iter().find_map(|k| Self::arg(&args, k));
+        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "pane.split" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "pane.equalize" | "terminal.keep" | "terminal.park") {
+            let node = ["id", "space", "pane", "tab"].into_iter().find_map(|k| Self::arg(&args, k));
             let target = node.and_then(|id| self.model.space(id).or_else(|| self.model.space_of(id))).or_else(|| self.model.active_space());
             let machine = if name == "space.new" { Self::arg(&args, "machine") }
                 else if name == "terminal.park" { Self::arg(&args, "terminal").and_then(|a| a.split_once('/').map(|(m, _)| m)) }
@@ -3845,6 +3845,15 @@ impl AppWindow {
                     return self.fail(e);
                 }
                 self.save();
+            }
+            "pane.equalize" => {
+                let Some(tab) = Self::owned(a, "tab").or_else(|| self.model.active_tab().map(|t| t.id.clone())) else {
+                    return self.fail("no tab to even out");
+                };
+                let Some(t) = self.model.tab_mut(&tab) else { return self.fail(format!("no tab {tab:?}")) };
+                if t.root.equalize_all() {
+                    self.save();
+                }
             }
             "pane.swap" => {
                 let by = match swap_by(a) {

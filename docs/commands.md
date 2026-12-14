@@ -277,6 +277,14 @@ Move the border of a pane (default: the focused one) "left", "right", "up" or "d
 | `pane` | no |
 | `px` | no |
 
+## `pane.equalize`
+
+Give the panes of a tab (default: the shown one) the same size, as double-clicking every divider would.
+
+| Argument | Required |
+|---|---|
+| `tab` | no |
+
 ## `pane.swap`
 
 Swap a pane (default: the focused one) with its neighbor in a direction, or with another pane of its tab (target). Give exactly one of direction or target.
