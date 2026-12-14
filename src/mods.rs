@@ -202,7 +202,10 @@ fn sync_defaults(mods: &Path, installed_path: &Path, shipped_mods: &[(&str, &[u8
             continue;
         }
         if target.exists() {
-            if !as_shipped(&target, installed.get(name).unwrap_or(&shipped)) {
+            // A copy that already is the new version isn't an edit, even when the
+            // record still names an older one (it was put in place by hand or by
+            // another build): nothing of the person's is lost by replacing it.
+            if !as_shipped(&target, &shipped) && !as_shipped(&target, installed.get(name).unwrap_or(&shipped)) {
                 let clone = available_name(mods, &format!("{name}-edited"), "", |_| false);
                 std::fs::rename(&target, mods.join(&clone))?;
                 edited_note(&clone);
@@ -2599,6 +2602,26 @@ mod tests {
         std::fs::remove_file(dir.join("a.json")).unwrap();
         sync_layouts(&root, &[("a", "a3")]).unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("a.json")).unwrap(), "a3");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_mod_already_at_the_new_version_is_not_an_edit() {
+        let root = std::env::temp_dir().join(format!("herdr-app-sync-new-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (mods, record) = (root.join("mods"), root.join("installed.json"));
+        let v1: &[(&str, &[u8])] = &[("a/main.js", b"a1")];
+        sync_defaults(&mods, &record, v1).unwrap();
+
+        // The new version lands in the folder before the app that ships it starts.
+        std::fs::write(mods.join("a/main.js"), "a2").unwrap();
+        let v2: &[(&str, &[u8])] = &[("a/main.js", b"a2")];
+        sync_defaults(&mods, &record, v2).unwrap();
+        assert_eq!(std::fs::read_to_string(mods.join("a/main.js")).unwrap(), "a2");
+        assert!(!mods.join("a-edited").exists(), "no clone of a copy that already is the shipped one");
+        // The record now names the new version, so the next start leaves it alone.
+        let installed: Installed = serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+        assert!(as_shipped(&mods.join("a"), installed.get("a").unwrap()));
         std::fs::remove_dir_all(root).unwrap();
     }
 
