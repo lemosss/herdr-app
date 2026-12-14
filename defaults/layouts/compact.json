@@ -89,8 +89,9 @@
                   },
                   "focus": {
                     "width": 1,
-                    "color": "border"
+                    "color": "accent"
                   },
+                  "veil": 0.15,
                   "radius": 0,
                   "gap": 0
                 }
