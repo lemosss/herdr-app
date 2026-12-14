@@ -151,21 +151,21 @@
   ],
   "background": "canvas",
   "colors": {
-    "background": "#00000000",
-    "canvas": "#00000000",
-    "chrome": "#00000074",
+    "background": "#000000",
+    "canvas": "#000000",
+    "chrome": "#000000",
     "foreground": "#b0b0b0",
     "popover": "#000000",
     "raised": "#161616",
     "selected": "#ffffff17",
-    "surface": "#00000000",
+    "surface": "#000000",
     "border": "#ffffff14"
   },
   "terminal_padding": [
     2,
     4
   ],
-  "terminal_opacity": 0.425,
+  "terminal_opacity": 1,
   "divider": {
     "width": 1,
     "color": "border"
@@ -175,5 +175,5 @@
     -200,
     -200
   ],
-  "window_blur": true
+  "window_blur": false
 }
